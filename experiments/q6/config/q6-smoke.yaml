@@ -1,0 +1,35 @@
+version: 1
+opt: 2
+base:
+  result_path: result/q6
+  exp_name: q6-smoke
+  dtype: fp16
+  seed: 42
+  max_len: 2048
+server:
+  target_model: Qwen/Qwen3-14B
+  device: cuda:0
+  temperature: 0.0
+  max_batch_size: 1
+  num_clients: 1
+  cache_prefill: false
+client:
+  host: 127.0.0.1:8000
+  process_name: client
+  draft_model: Qwen/Qwen3-1.7B
+  dataset: specbench
+  reasoning: false
+  sample_req_cnt: 1
+  req_offset: 0
+  max_n_beams: 8
+  max_beam_len: 3
+  max_branch_width: 4
+  max_budget: 32
+  proactive:
+    type: disabled
+    max_n_beams: 8
+    max_beam_len: 3
+    max_branch_width: 4
+    max_budget: 32
+  max_new_tokens: 16
+  max_request_num: 6

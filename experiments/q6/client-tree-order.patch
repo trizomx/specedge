@@ -1,0 +1,19 @@
+diff --git a/src/specedge/client/specexec.py b/src/specedge/client/specexec.py
+index a990229..5267923 100644
+--- a/src/specedge/client/specexec.py
++++ b/src/specedge/client/specexec.py
+@@ -358,12 +358,13 @@ class SpecExecClient:
+         return best_new_logprob >= lowest_tree_logprob
+ 
+     def _trim_by_budget(self):
++        # Keep the insertion order so parents precede children after compaction.
+         src_indices = (
+             self._tree.logprobs[self._tree.prefix_len : self._tree.end]
+             .topk(k=self._max_budget, sorted=False)
+             .indices
+             + self._tree.prefix_len
+-        )
++        ).sort().values
+         dest_indices = torch.arange(
+             self._tree.prefix_len,
+             self._tree.prefix_len + src_indices.size(-1),
