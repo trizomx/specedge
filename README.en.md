@@ -4,7 +4,7 @@ This artifact examines how draft placement, tree depth and communication delay a
 
 [Chinese overview and experiment index](README.md) · [GPU setup](setup/README.md) · [Experimental methods (Chinese)](docs/methodology.md) · [Results and figures (Chinese)](docs/results.md)
 
-**Workshop report (version 3)**　[English PDF](report/SpecEdge-Workshop-EN.pdf) · [Chinese PDF](report/SpecEdge-Workshop-ZH.pdf) · [Source and version history](report/)
+**Workshop report (version 4)**　[English PDF](report/SpecEdge-Workshop-EN.pdf) · [Chinese PDF](report/SpecEdge-Workshop-ZH.pdf) · [Source and version history](report/)
 
 ## System and implementation
 
