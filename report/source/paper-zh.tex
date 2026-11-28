@@ -191,6 +191,9 @@ A100 & 共享 & 20.69 & 427 & 0.56\\\bottomrule
 \subsection{工作负载类别能说明什么}
 每 token 的总体均值取决于输入构成。在各含 10 条提示的类别中，进程内 0.6B 深度 4 的数学推理为 26.17 ms/token，问答为 31.00；跨机 included 的数学推理为 57.34，摘要为 76.22。另一类别 math 仅一条，信息抽取也仅一条，编程两条。对于代码或数学任务是否更容易命中草稿树，仅凭这些分组耗时不足以下结论；需要更多样本和按类记录的接受率。将类别比较限制在单一配置内部，也避免把温度和计时边界差异错误归因于题材。
 
+\subsection{异构边缘设备上的树参数选择}
+本项目组另一项独立研究将草稿分别部署在 RTX 5060 Ti（1.7B 草稿）与 Apple M4（0.6B 草稿）上，同时改变树深与候选节点预算~\cite{companion}。在该研究测试的配置中，按各设备的参考等待时间归一化后，5060 Ti 在深度 8、预算 64 时每 token 用时最低，M4 则在深度 2、预算 16 时最低。这两组最优值来自归一化模型；5060 Ti 的最浅档因链路中断仅完成 5 条请求。本文固定预算为 32，因而可以在同一部署内比较仅改变树深的代价。两种设计回答了相邻的部署问题：为指定设备选择整套树参数时，可以同时调整深度与预算；要判断额外扩展一层是否值得，则需控制预算，并分别观察整段请求用时与首次输出延迟。
+
 \subsection{解释边界与部署决策}
 所有配置固定输入，但每组只跑一遍 60 条请求。均值刻画本次运行，不能估计跨时段重跑的方差。例如同卡双客户端两种调度的整批吞吐只差约 0.13\%，不足以判断哪种策略稳定占优。即使用相同提示，采样也会产生不同输出。延迟实验逐条校验序列一致性；改变深度或主动模式时，不把相同输出作为先验。
 
@@ -203,6 +206,8 @@ A100 & 共享 & 20.69 & 427 & 0.56\\\bottomrule
 
 同样的区分适用于调度决策。在真实跨机实验中，一个已经有两个工作进程的服务从固定分配改成共享队列，吞吐提高 4.62\%；若从单草稿起步，在原 5060 上多开一个进程并启用共享队列，吞吐却下降 7.27\%。两者描述的是不同起点的操作决策，引用收益时应同时写明对照条件。
 
+组员的三节点实验提供了另一种并发对照~\cite{companion}。该实验保留两台独立草稿设备，同时调整各端的树参数与主动起草模式，并在验证端用零填充支持不同树预算。在这组联合调整下，两端解码速率之和从 5.06 增至 5.56 token/s。我们的实验固定草稿设备与树参数，比较请求由谁领取，并按首条请求开始至末条请求结束的共同墙钟统计吞吐。因此，前一结果衡量整套异构配置的变化，各项调整的独立贡献尚未分离，后一结果衡量固定资源下任务分配对整批完工时间的影响。
+
 \section{结论}
 边缘协同推理的收益取决于多做的一轮起草能让系统在付出的时间和硬件资源内多确认多少输出。真实 5060 至 A100 链路上，更深的树减少了验证调用，却增加了每 token 的用时；同卡可控延迟下，深树可摊薄重复等待，但会推迟首批输出。共享队列将同卡两客户端的输出差缩至一个 token，整批吞吐仍与固定分配接近。部署位置、验证轮数、用户可见延迟和整批吞吐共同构成判断依据。
 
@@ -210,11 +215,12 @@ A100 & 共享 & 20.69 & 427 & 0.56\\\bottomrule
 \bibitem{specedge} J. Park, S. Cho, and D. Han, ``SpecEdge: Scalable edge-assisted serving framework for interactive LLMs,'' in \emph{Advances in Neural Information Processing Systems}, vol. 38, 2025. \href{https://doi.org/10.52202/085713-3101}{doi:10.52202/085713-3101}.
 \bibitem{artifact} Cloud Computing Course Project, ``SpecEdge cooperative decoding on an A100 and an RTX 5060,'' experiment launchers, request traces, and verification scripts, 2026. \href{https://github.com/trizomx/specedge/tree/680971a9e029edc5d1434b82185d5977e3e46c1c}{Archived study revision}.
 \bibitem{leviathan} Y. Leviathan, M. Kalman, and Y. Matias, ``Fast inference from transformers via speculative decoding,'' in \emph{Proc. ICML}, 2023, pp. 19274--19286. \href{https://proceedings.mlr.press/v202/leviathan23a.html}{PMLR 202}.
-\bibitem{specinfer} X. Miao \emph{et al.}, ``SpecInfer: Accelerating generative large language model serving with tree-based speculative inference and verification,'' \emph{arXiv:2305.09781}, 2023. \href{https://arxiv.org/abs/2305.09781}{Author manuscript}.
+\bibitem{specinfer} X. Miao \emph{et al.}, ``SpecInfer: Accelerating Large Language Model Serving with Tree-based Speculative Inference and Verification,'' in \emph{Proc. 29th ACM International Conference on Architectural Support for Programming Languages and Operating Systems (ASPLOS)}, vol. 3, 2024, pp. 932--949. \href{https://doi.org/10.1145/3620666.3651335}{doi:10.1145/3620666.3651335}.
 \bibitem{specexec} R. Svirschevski, A. May, Z. Chen, B. Chen, Z. Jia, and M. Ryabinin, ``SpecExec: Massively parallel speculative decoding for interactive LLM inference on consumer devices,'' in \emph{Advances in Neural Information Processing Systems}, vol. 37, 2024. \href{https://doi.org/10.52202/079017-0522}{doi:10.52202/079017-0522}.
 \bibitem{upstream} KAIST INA, ``SpecEdge source release,'' revision \texttt{1edcaf02}, 2025. \href{https://github.com/kaist-ina/specedge/tree/1edcaf02ffc41a7b57726450c5357ed216a3b9bc}{Source snapshot}.
 \bibitem{qwen} A. Yang \emph{et al.}, \textit{Qwen3 Technical Report}, 2025. \href{https://arxiv.org/abs/2505.09388}{arXiv:2505.09388}.
 \bibitem{bench} H. Xia \emph{et al.}, “Unlocking efficiency in large language model inference: A comprehensive survey of speculative decoding,” in \emph{Findings of ACL}, 2024. \href{https://aclanthology.org/2024.findings-acl.456/}{ACL Anthology}.
+\bibitem{companion} davidmartin2077, \emph{Heterogeneity-Aware Edge-Cloud Speculative Decoding over Wide-Area Networks: Analytical Modeling, Variable-Budget Static Graph Verification, and Empirical Analysis}, course project report, experiments 4a and 4b. \href{https://github.com/davidmartin2077/specedge-reproduction/blob/d9bfeaeda1d0d9a18260aa69dff52c7c820e0d87/docs/ieee_paper_en.tex}{Archived report}.
 \end{thebibliography}
 \appendices\section{树深与延迟实验的复核}
 下表分别给出图~\ref{fig:rtt} 两个面板的数值。列对应额外 RTT（ms），每个单元格汇总一次包含 60 条请求的运行。沿列比较可以固定延迟，沿行比较可以固定树深。
