@@ -1,0 +1,302 @@
+[
+  {
+    "req_idx": 0,
+    "question_id": 81,
+    "category": "writing"
+  },
+  {
+    "req_idx": 8,
+    "question_id": 89,
+    "category": "writing"
+  },
+  {
+    "req_idx": 16,
+    "question_id": 97,
+    "category": "roleplay"
+  },
+  {
+    "req_idx": 24,
+    "question_id": 105,
+    "category": "reasoning"
+  },
+  {
+    "req_idx": 32,
+    "question_id": 113,
+    "category": "math"
+  },
+  {
+    "req_idx": 40,
+    "question_id": 121,
+    "category": "coding"
+  },
+  {
+    "req_idx": 48,
+    "question_id": 129,
+    "category": "coding"
+  },
+  {
+    "req_idx": 56,
+    "question_id": 137,
+    "category": "extraction"
+  },
+  {
+    "req_idx": 64,
+    "question_id": 145,
+    "category": "stem"
+  },
+  {
+    "req_idx": 72,
+    "question_id": 153,
+    "category": "humanities"
+  },
+  {
+    "req_idx": 80,
+    "question_id": 161,
+    "category": "translation"
+  },
+  {
+    "req_idx": 88,
+    "question_id": 169,
+    "category": "translation"
+  },
+  {
+    "req_idx": 96,
+    "question_id": 177,
+    "category": "translation"
+  },
+  {
+    "req_idx": 104,
+    "question_id": 185,
+    "category": "translation"
+  },
+  {
+    "req_idx": 112,
+    "question_id": 193,
+    "category": "translation"
+  },
+  {
+    "req_idx": 120,
+    "question_id": 201,
+    "category": "translation"
+  },
+  {
+    "req_idx": 128,
+    "question_id": 209,
+    "category": "translation"
+  },
+  {
+    "req_idx": 136,
+    "question_id": 217,
+    "category": "translation"
+  },
+  {
+    "req_idx": 144,
+    "question_id": 225,
+    "category": "translation"
+  },
+  {
+    "req_idx": 152,
+    "question_id": 233,
+    "category": "translation"
+  },
+  {
+    "req_idx": 160,
+    "question_id": 241,
+    "category": "summarization"
+  },
+  {
+    "req_idx": 168,
+    "question_id": 249,
+    "category": "summarization"
+  },
+  {
+    "req_idx": 176,
+    "question_id": 257,
+    "category": "summarization"
+  },
+  {
+    "req_idx": 184,
+    "question_id": 265,
+    "category": "summarization"
+  },
+  {
+    "req_idx": 192,
+    "question_id": 273,
+    "category": "summarization"
+  },
+  {
+    "req_idx": 200,
+    "question_id": 281,
+    "category": "summarization"
+  },
+  {
+    "req_idx": 208,
+    "question_id": 289,
+    "category": "summarization"
+  },
+  {
+    "req_idx": 216,
+    "question_id": 297,
+    "category": "summarization"
+  },
+  {
+    "req_idx": 224,
+    "question_id": 305,
+    "category": "summarization"
+  },
+  {
+    "req_idx": 232,
+    "question_id": 313,
+    "category": "summarization"
+  },
+  {
+    "req_idx": 240,
+    "question_id": 321,
+    "category": "qa"
+  },
+  {
+    "req_idx": 248,
+    "question_id": 329,
+    "category": "qa"
+  },
+  {
+    "req_idx": 256,
+    "question_id": 337,
+    "category": "qa"
+  },
+  {
+    "req_idx": 264,
+    "question_id": 345,
+    "category": "qa"
+  },
+  {
+    "req_idx": 272,
+    "question_id": 353,
+    "category": "qa"
+  },
+  {
+    "req_idx": 280,
+    "question_id": 361,
+    "category": "qa"
+  },
+  {
+    "req_idx": 288,
+    "question_id": 369,
+    "category": "qa"
+  },
+  {
+    "req_idx": 296,
+    "question_id": 377,
+    "category": "qa"
+  },
+  {
+    "req_idx": 304,
+    "question_id": 385,
+    "category": "qa"
+  },
+  {
+    "req_idx": 312,
+    "question_id": 393,
+    "category": "qa"
+  },
+  {
+    "req_idx": 320,
+    "question_id": 401,
+    "category": "math_reasoning"
+  },
+  {
+    "req_idx": 328,
+    "question_id": 409,
+    "category": "math_reasoning"
+  },
+  {
+    "req_idx": 336,
+    "question_id": 417,
+    "category": "math_reasoning"
+  },
+  {
+    "req_idx": 344,
+    "question_id": 425,
+    "category": "math_reasoning"
+  },
+  {
+    "req_idx": 352,
+    "question_id": 433,
+    "category": "math_reasoning"
+  },
+  {
+    "req_idx": 360,
+    "question_id": 441,
+    "category": "math_reasoning"
+  },
+  {
+    "req_idx": 368,
+    "question_id": 449,
+    "category": "math_reasoning"
+  },
+  {
+    "req_idx": 376,
+    "question_id": 457,
+    "category": "math_reasoning"
+  },
+  {
+    "req_idx": 384,
+    "question_id": 465,
+    "category": "math_reasoning"
+  },
+  {
+    "req_idx": 392,
+    "question_id": 473,
+    "category": "math_reasoning"
+  },
+  {
+    "req_idx": 400,
+    "question_id": 481,
+    "category": "rag"
+  },
+  {
+    "req_idx": 408,
+    "question_id": 489,
+    "category": "rag"
+  },
+  {
+    "req_idx": 416,
+    "question_id": 497,
+    "category": "rag"
+  },
+  {
+    "req_idx": 424,
+    "question_id": 505,
+    "category": "rag"
+  },
+  {
+    "req_idx": 432,
+    "question_id": 513,
+    "category": "rag"
+  },
+  {
+    "req_idx": 440,
+    "question_id": 521,
+    "category": "rag"
+  },
+  {
+    "req_idx": 448,
+    "question_id": 529,
+    "category": "rag"
+  },
+  {
+    "req_idx": 456,
+    "question_id": 537,
+    "category": "rag"
+  },
+  {
+    "req_idx": 464,
+    "question_id": 545,
+    "category": "rag"
+  },
+  {
+    "req_idx": 472,
+    "question_id": 553,
+    "category": "rag"
+  }
+]

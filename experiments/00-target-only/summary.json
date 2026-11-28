@@ -1,0 +1,9 @@
+{
+  "requests": 60,
+  "output_tokens": 3422,
+  "median_ttft_ms": 88.54822650027927,
+  "mean_inter_token_ms": 39.16184954428848,
+  "total_timed_ms": 139418.04121490713,
+  "tokens_per_second": 24.544886516696423,
+  "timing_scope": "upstream_generation_cycles"
+}
