@@ -6,6 +6,8 @@
 
 [English overview](README.en.md) · [实验方法](docs/methodology.md) · [结果分析](docs/results.md) · [环境准备](setup/README.md) · [SpecEdge 上游](https://github.com/kaist-ina/specedge/tree/1edcaf02ffc41a7b57726450c5357ed216a3b9bc)
 
+[项目报告（第二版，中英文 PDF 与源码）](report/)
+
 ## 系统与实现
 
 ![三种部署共用 A100 上的 14B 验证器。草稿可位于同一进程、同卡的另一进程，或远端 RTX 5060。](docs/figures/deployment.svg)

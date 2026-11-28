@@ -4,6 +4,8 @@ This artifact examines how draft placement, tree depth and communication delay a
 
 [Chinese overview and experiment index](README.md) · [GPU setup](setup/README.md) · [Experimental methods (Chinese)](docs/methodology.md) · [Results and figures (Chinese)](docs/results.md)
 
+[Workshop report (version 2, bilingual PDFs and source)](report/)
+
 ## System and implementation
 
 ![Three deployments share an A100 verifier. The draft runs in the same process, in a separate process on that GPU, or on a remote RTX 5060.](docs/figures/deployment.svg)
