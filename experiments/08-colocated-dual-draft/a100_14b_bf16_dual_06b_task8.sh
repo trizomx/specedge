@@ -10,7 +10,7 @@ for argument in "$@"; do
         --source=*) source_dir=$(printf '%s' "$argument" | cut -d= -f2-) ;;
         --help|-h)
             printf '%s\n' \
-                '用法  bash a100_14b_bf16_dual_06b_task9.sh [--source DIR] [--target-dir DIR] [--draft-dir DIR] [--output DIR]' \
+                '用法  bash a100_14b_bf16_dual_06b_task8.sh [--source DIR] [--target-dir DIR] [--draft-dir DIR] [--output DIR]' \
                 '同一张 A100 上经本机 gRPC 跑三组，单草稿、双草稿固定分配、双草稿共享队列，每组 60 条。' \
                 '默认复用 /workspace/specedge-a100-bf16/upstream/.venv 和 /workspace/models 下已有模型。'
             exit 0 ;;
@@ -28,11 +28,11 @@ import sys
 from pathlib import Path
 entry = str(Path(sys.argv.pop(1)).resolve())
 sys.argv[0] = entry
-code = Path(entry).read_text().split("\n: <<\x27TASK9_FULL_PYTHON\x27\n", 1)[1].rsplit("\nTASK9_FULL_PYTHON", 1)[0]
+code = Path(entry).read_text().split("\n: <<\x27TASK8_FULL_PYTHON\x27\n", 1)[1].rsplit("\nTASK8_FULL_PYTHON", 1)[0]
 exec(compile(code, entry, "exec"))
 ' "$0" "$@"
 
-: <<'TASK9_FULL_PYTHON'
+: <<'TASK8_FULL_PYTHON'
 import argparse
 import asyncio
 from collections import Counter, deque
@@ -56,7 +56,7 @@ import tempfile
 import time
 
 
-EXPERIMENT = "a100-14b-dual-06b-task9"
+EXPERIMENT = "a100-14b-dual-06b-task8"
 DEFAULT_ROOT = Path("/workspace/specedge-a100-bf16")
 MODES = (("single", 1), ("fixed", 2), ("shared", 2))
 GPU_COMMAND = [
@@ -205,36 +205,36 @@ from pathlib import Path
 import time
 import grpc
 import log
-from config import SpecEdgeBatchServerConfig as _task9_config
+from config import SpecEdgeBatchServerConfig as _task8_config
 from specedge_grpc import specedge_pb2
 from strategy.server_verify.specexec.grpc import InferenceController, SpecExecBatchServer
-from util import set_seed as _task9_seed
+from util import set_seed as _task8_seed
 
 _original_loop = InferenceController.loop
 _original_log_config = log.get_default_log_config
 _original_emit = log.ResultHandler.emit
 
-def _task9_directory():
-    return Path(_task9_config.result_path) / _task9_config.exp_name
+def _task8_directory():
+    return Path(_task8_config.result_path) / _task8_config.exp_name
 
-def _task9_emit(handler, record):
+def _task8_emit(handler, record):
     _original_emit(handler, record)
     handler.file.flush()
 
-def _task9_log_config(directory, name):
+def _task8_log_config(directory, name):
     if name == "server" and multiprocessing.current_process().name == "MainProcess":
         name = "server_grpc"
     return _original_log_config(directory, name)
 
-def _task9_loop(controller):
-    _task9_seed(_task9_config.seed)
-    (_task9_directory() / "verifier-ready").touch()
-    print("READY | Task 9 14B BF16 verifier | clients=2 | batch=1", flush=True)
+def _task8_loop(controller):
+    _task8_seed(_task8_config.seed)
+    (_task8_directory() / "verifier-ready").touch()
+    print("READY | Task 8 14B BF16 verifier | clients=2 | batch=1", flush=True)
     return _original_loop(controller)
 
-async def _task9_sync(controller, request, context):
+async def _task8_sync(controller, request, context):
     deadline = time.monotonic() + 240
-    while not (_task9_directory() / "verifier-ready").is_file():
+    while not (_task8_directory() / "verifier-ready").is_file():
         if not controller._inference_process.is_alive():
             await context.abort(grpc.StatusCode.UNAVAILABLE, "14B worker exited before loading.")
         if time.monotonic() >= deadline:
@@ -243,16 +243,16 @@ async def _task9_sync(controller, request, context):
     if not controller._inference_process.is_alive():
         await context.abort(grpc.StatusCode.UNAVAILABLE, "14B worker exited.")
     context.set_trailing_metadata((
-        ("specedge-experiment", "a100-14b-dual-06b-task9"),
-        ("specedge-verifier-run", _task9_config.exp_name),
+        ("specedge-experiment", "a100-14b-dual-06b-task8"),
+        ("specedge-verifier-run", _task8_config.exp_name),
         ("specedge-verifier-epoch-ns", str(time.time_ns())),
     ))
     return specedge_pb2.SyncResponse()
 
-log.get_default_log_config = _task9_log_config
-log.ResultHandler.emit = _task9_emit
-InferenceController.loop = _task9_loop
-SpecExecBatchServer.Sync = _task9_sync
+log.get_default_log_config = _task8_log_config
+log.ResultHandler.emit = _task8_emit
+InferenceController.loop = _task8_loop
+SpecExecBatchServer.Sync = _task8_sync
 """
 
 def read_gpu():
@@ -260,7 +260,7 @@ def read_gpu():
     _, _, name, used, total = next(csv.reader(output.stdout.splitlines()))
     name = name.strip()
     if "A100" not in name:
-        raise RuntimeError(f"任务 9 默认使用 A100 cuda:0，检测到 {name}。")
+        raise RuntimeError(f"任务 8 默认使用 A100 cuda:0，检测到 {name}。")
     return {"gpu": name, "gpu_used_mib": int(used), "gpu_total_mib": int(total)}, output.stdout
 
 def confirm_server(endpoint):
@@ -273,12 +273,12 @@ def confirm_server(endpoint):
             stub = specedge_pb2_grpc.SpecEdgeServiceStub(channel)
             _, call = stub.Sync.with_call(specedge_pb2.SyncRequest(), timeout=250)
     except grpc.FutureTimeoutError as error:
-        raise RuntimeError(f"无法连接 {endpoint}，请确认任务 9 的本机验证端已启动。") from error
+        raise RuntimeError(f"无法连接 {endpoint}，请确认任务 8 的本机验证端已启动。") from error
     except grpc.RpcError as error:
-        raise RuntimeError(f"任务 9 验证端未就绪 {endpoint} | {error.details()}") from error
+        raise RuntimeError(f"任务 8 验证端未就绪 {endpoint} | {error.details()}") from error
     stamp = dict(call.trailing_metadata() or ())
     if stamp.get("specedge-experiment") != EXPERIMENT:
-        raise RuntimeError("端口没有连接任务 9 的 14B 服务。")
+        raise RuntimeError("端口没有连接任务 8 的 14B 服务。")
     return {"run": stamp["specedge-verifier-run"], "epoch_ns": int(stamp["specedge-verifier-epoch-ns"])}
 
 def record_status(run, state, **values):
@@ -648,7 +648,7 @@ def run_all(args):
         record_status(run, "RUNNING", stage="check_logs")
         audit_server(run)
         record_status(run, "PASS", stage="complete")
-        print(f"PASS | 任务 9 三组正式实验完成 | {run}", flush=True)
+        print(f"PASS | 任务 8 三组正式实验完成 | {run}", flush=True)
     except (OSError, RuntimeError, subprocess.SubprocessError) as error:
         stage = read_json(run / "status.json").get("stage")
         logs = {str(path.relative_to(run)): path.read_text(errors="replace").splitlines()[-16:]
@@ -662,7 +662,7 @@ def run_all(args):
 
 
 def main():
-    parser = argparse.ArgumentParser(description="任务 9 | A100 同卡 14B + 0.6B 草稿调度")
+    parser = argparse.ArgumentParser(description="任务 8 | A100 同卡 14B + 0.6B 草稿调度")
     parser.add_argument("role", nargs="?", choices=("_draft",), help=argparse.SUPPRESS)
     parser.add_argument("--source", type=Path, default=DEFAULT_ROOT / "upstream")
     parser.add_argument("--target-dir", type=Path, default=Path("/workspace/models/Qwen3-14B-ms"))
@@ -695,4 +695,4 @@ if __name__ == "__main__":
         raise SystemExit(130) from None
     except (OSError, RuntimeError, subprocess.SubprocessError) as error:
         raise SystemExit(f"FAIL | {error}") from None
-TASK9_FULL_PYTHON
+TASK8_FULL_PYTHON
