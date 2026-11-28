@@ -10,14 +10,16 @@
 \usepackage[hidelinks]{hyperref}
 \newcommand{\mspt}{\,ms/token}
 \title{草稿树应当长到多深？\\基于 A100 与 RTX 5060 的投机解码部署研究}
-\author{\IEEEauthorblockN{云计算课程项目}}
-\begin{document}
+\author{\IEEEauthorblockN{云计算课程项目}\IEEEauthorblockA{\url{https://github.com/trizomx/specedge}}}
+\renewcommand{\appendixname}{附录}
+\begin{document}\raggedbottom
 \maketitle
 \fontsize{10}{12}\selectfont
 \typeout{BODY-TYPE: \the\baselineskip}
 \begin{abstract}
 在投机解码中，少调用几次验证模型，并不保证用户更早拿到完整回答。我们以 SpecEdge 为基础，在 A100 上部署 Qwen3-14B BF16 验证模型，使用 0.6B 或 1.7B 草稿模型，实现同卡进程内、同卡 gRPC 和 RTX 5060 跨机起草三种部署。67 组协同配置各运行相同的 60 条提示。真实跨机实验中，树深从 4 增至 6 后，验证轮数由 1,000 减至 900，每个输出 token 的请求时间却由 63.73 增至 67.38 ms。在额外注入 100 ms 往返延迟的同卡实验中，深度 7 相比深度 2 降低了 26.5\% 的每 token 用时，但首批输出的中位等待从 305 增至 371 ms。同卡两个草稿客户端采用共享队列后，完工时间差从 4.04 缩短至 0.56 s，整批吞吐几乎不变。实验揭示了三个不同的优化目标：少等待几轮、尽早给出首批输出，以及更早完成整批请求。
 \end{abstract}
+\renewcommand{\IEEEkeywordsname}{关键词}\begin{IEEEkeywords}投机解码，边缘计算，推理延迟，工作负载调度。\end{IEEEkeywords}
 
 \section{引言}
 假设一个推理服务拥有一张 A100，同时能调用用户侧的一张消费级显卡。它可以把大小两个模型放在服务器上，也可以将小模型放到边缘，还可以启动两个草稿客户端，让两条请求同时推进。同一棵候选树在三种部署下的代价不同。跨机客户端每次验证都要经历网络往返；同卡客户端和验证器共享加速器；加深候选树虽然可能省下一次往返，却要先花时间扩展更多分支，而其中许多分支最终不会出现在回答中。
@@ -35,30 +37,25 @@ Leviathan 等人提出由低成本模型生成一串候选 token，再由目标�
 SpecInfer 用树来表示多种候选序列，在目标模型中并行验证~\cite{specinfer}。遇到不确定的前缀时，树可以保留多个近邻分支；对于最有希望的续写，又可沿单一路径探索得更深。SpecExec 在消费设备上选择高概率后续构建候选树，并在一次目标模型调用中验证，特别研究了参数卸载占主要成本的场景~\cite{specexec}。本文的目标模型可以完整放入 A100。固定节点预算时，多分配一层深度会改变剩余分支的空间，对网络往返的摊销也随之变化。因此，我们在每条执行路径上均扫描多个深度。
 
 \subsection{边缘辅助的分布式推理}
-Park 等人将主动起草和多请求流水调度结合，在其评估设置下报告了 $2.22\times$ 的服务器吞吐提升~\cite{specedge}。本文沿用固定版本的客户端、验证器、候选树逻辑及主动草稿模式~\cite{upstream}。我们的双客户端实验将两份草稿放在同一物理设备上，验证端最大批大小为 1，考察现有算力下增加一个客户端的边际收益。因此，我们的吞吐数字与原论文扩展物理草稿设备时的结果回答不同的问题。
+Park 等人比较了两种树形投机解码部署：一种在服务器上完成起草与验证，另一种将起草分配给独立的 RTX 4090，由 A100 交错处理多条请求的验证。在表 1 的比较中，验证批大小为 1；后一种部署的服务器吞吐平均为前者的 $2.22\times$~\cite{specedge}。我们沿用其推理实现~\cite{upstream}，固定物理 GPU 数量，让两个草稿进程共享一张卡，测量增加一个工作进程对整批完工时间的影响。
 
 输出长度也是系统条件之一。本研究将对照输出设为最多 64 个新 token，以便在固定请求集上完成多项配对实验；SpecEdge 论文的实验设置注明每条请求最多生成 256 个 token~\cite{specedge}。对于较短的回答，首轮和启动阶段的时间占比更高。解释我们的结果时，需要同时考虑生成上限、验证端温度及参考组的计时边界。
 
 \section{系统设计与实现}
 \subsection{模型部署与执行路径}
-实验采用 Qwen3 系列模型~\cite{qwen}。验证端为 NVIDIA A100-SXM4 40 GB，运行 BF16 的 Qwen3-14B；草稿使用同精度的 0.6B 或 1.7B。远程客户端为 RTX 5060 8 GB，运行在 Windows 的 Ubuntu WSL 环境。三种路径使用同一上游版本。启动器根据实验决定模型目录、生成运行配置、检查所需环境并收集结果。表~\ref{tab:paths} 给出各路径的资源分配。
+实验采用 Qwen3 系列模型~\cite{qwen}。验证端为 NVIDIA A100-SXM4 40 GB，运行 BF16 的 Qwen3-14B；草稿使用同精度的 0.6B 或 1.7B。远程客户端为 RTX 5060 8 GB，运行在 Windows 的 Ubuntu WSL 环境。三种路径使用同一上游版本。启动器根据实验决定模型目录、生成运行配置、检查所需环境并收集结果。图~\ref{fig:paths} 给出各路径的资源分配。
 
-\begin{table}[t]\centering
-\caption{模型位置与验证边界}\label{tab:paths}
-\begin{tabular}{@{}lll@{}}\toprule
-执行方式 & 草稿设备 & 验证路径\\\midrule
-进程内 & A100 & 同一 Python 进程\\
-本机回环 & A100 & 本机 gRPC 进程\\
-真实跨机 & RTX 5060 & 经网络访问 A100\\
-无草稿 & 无 & A100 自回归生成\\\bottomrule
-\end{tabular}\end{table}
+\begin{figure}[t]\centering\includegraphics[width=\columnwidth]{figures/placement-zh.pdf}
+\caption{草稿端与验证端的三种部署。延迟扫描在同卡回环链路的两个方向加入代理保持时间。无草稿参考单独运行验证模型。}\label{fig:paths}\end{figure}
 
 一个客户端领取请求后会一直处理到结束。客户端根据已确认前缀扩展候选树，提交验证，依据目标端的决定更新序列，然后开始下一轮。参数始终驻留在部署模型的设备上。协议传送候选 token、位置以及树形验证所需的元数据；验证回复给出目标端选择，供客户端更新前缀。这一请求所有权决定了并发方式：两个客户端可以分别推进两条提示，而同一条提示的下一轮仍然依赖上一轮的验证结果。
 
 进程内路径直接调用本地推理逻辑。同卡 gRPC 路径保留客户端和服务端接口，在同一张 A100 上通过回环连接验证。两者切换会同时改变进程调度、请求处理和 GPU 工作重叠的机会。跨机路径保留验证接口，把草稿移至独立消费级显卡。因此，路径对照可以回答实际选用一种部署后要多花多少时间；若要估计纯传输开销，还需要专门隔离通信的微基准。
 
 \subsection{草稿深度与提前起草}
-协同配置将每棵树的节点预算固定为 32。树深限制一个候选分支能够从已确认前缀向前延伸多远。提交验证后，客户端可以在等待期间从预测叶子出发提前生成后续内容。要复用这部分工作，验证后最后接受的位置必须命中所选叶子，返回的额外 token 也必须命中预测根 token。更深的树可能在成功时一次交付更多 token，也可能使提前准备的续写失去作用。
+\begin{figure}[t]\centering\includegraphics[width=\columnwidth]{figures/round-zh.pdf}
+\caption{可提前起草的 gRPC 验证轮。延迟实验中，每个方向保持额外 RTT 的一半。方框表示事件顺序，客户端与验证端计时可以重叠。若本轮首次达到 64 个新 token 或遇到 EOS，计时包括整个终止轮，只计入界限内的输出。}\label{fig:round}\end{figure}
+图~\ref{fig:round} 给出一次验证的消息顺序。协同配置将每棵树的节点预算固定为 32。树深限制一个候选分支能够从已确认前缀向前延伸多远。提交验证后，客户端可以在等待期间从预测叶子出发提前生成后续内容。要复用这部分工作，验证后最后接受的位置必须命中所选叶子，返回的额外 token 也必须命中预测根 token。更深的树可能在成功时一次交付更多 token，也可能使提前准备的续写失去作用。
 
 我们保留三种上游模式。disabled 在验证期间关闭提前起草。excluded 与 included 均可提前起草；当上一轮工作能够复用时，included 会从下一轮常规树深预算中扣除已配置的主动起草深度。我们分别记录总验证轮数、普通解码轮数、返回 token 数与复用标记。普通轮均值排除首个预填充轮及终止轮。复用率以所有非预填充轮为分母，两类统计的分母不同。
 
@@ -88,6 +85,9 @@ Park 等人将主动起草和多请求流水调度结合，在其评估设置下
 
 协同实验的验证温度为 0.7。无草稿参考采用温度 0 和上游生成周期计时，生成 3,422 个 token，累计计时 139.42 s，输出速率为 24.54 token/s，首 token 中位延迟为 88.55 ms。它刻画了单独运行目标模型的行为。由于采样与计时边界不同，用它作分母不能得到受控的投机解码加速比。各协同实验内部共享输入，因此可以在本实验的各配置间比较。完整设计见表~\ref{tab:design}。
 
+\begin{figure*}[t]\centering\includegraphics[width=.95\textwidth]{figures/depth-zh.pdf}
+\caption{固定 32 个候选节点时的树深扫描，两幅图使用相同纵轴尺度。每个点代表一次完整的工作负载运行。}\label{fig:depth}\end{figure*}
+
 \subsection{指标与校验}
 设请求 $i$ 的有效输出 token 数为 $n_i$，请求对照延迟为 $L_i$，单位为毫秒。先合计所有请求时间，再除以所有有效输出数，得到按 token 加权的每 token 请求用时
 \begin{equation}
@@ -106,8 +106,7 @@ Q=\frac{\sum_i n_i}{\max_i e_i-\min_i s_i}\quad[\mathrm{tokens/s}],
 
 离线复核所需材料包括请求清单、配置汇总及逐请求计时。按请求 ID 关联清单和测量，可验证每个条件是否使用相同输入，并重算上述两类指标。双客户端的表还保留客户端编号及相对于本组起点的时间。相同的 token 总量配合不同分母，可以回答用户在系统中等了多久，以及整批请求多久跑完。公开记录保留重算必需字段，省略生成正文与机器地址。
 
-\begin{figure*}[t]\centering\includegraphics[width=.85\textwidth]{figures/depth-zh.pdf}
-\caption{固定 32 个候选节点时的树深扫描，两幅图使用相同纵轴尺度。每个点代表一次完整的工作负载运行。}\label{fig:depth}\end{figure*}
+
 
 \section{实验评估}
 \subsection{部署方式会改变最佳实测树深}
@@ -119,11 +118,21 @@ Q=\frac{\sum_i n_i}{\max_i e_i-\min_i s_i}\quad[\mathrm{tokens/s}],
 
 1.7B 回环组的逐轮数据解释了深树的代价和收益。深度从 4 增至 7，普通轮常规起草均值由 53.40 增至 92.86 ms，客户端等待均值却仅从 107.06 变为 106.82 ms。总验证轮数从 1,007 降至 776，每个普通轮平均返回 3.65 和 4.84 个 token。深度 7 的单轮工作更贵，但需要支付这笔成本的次数更少。只看最终吞吐会错过这一区别。
 
+\begin{figure*}[t]\centering\includegraphics[width=.95\textwidth]{figures/stages-zh.pdf}
+\caption{固定树深下的八档额外 RTT。左图按有效输出 token 统计请求用时；右图分别给出普通轮的客户端等待和服务端计时，两段时间可以重叠。}\label{fig:stage}\end{figure*}
+
 \subsection{跨机验证轮数与端到端开销}
-在真实网络和深度 4 下，disabled、excluded、included 的请求用时分别为 67.80、68.15、65.12 ms/token。相对 disabled，included 降低每 token 用时 3.96\%，TTFT 中位数则从 417.0 升至 427.4 ms。该结果描述当时的设备与链路，三个模式之间的绝对差距不大。
+表~\ref{tab:modes} 汇总实验 03 的三种配置。在真实网络和深度 4 下，disabled、excluded、included 的请求用时分别为 67.80、68.15、65.12 ms/token。相对 disabled，included 降低每 token 用时 3.96\%，TTFT 中位数则从 417.0 升至 427.4 ms。该结果描述当时的设备与链路，三个模式之间的绝对差距不大。
 
 实验 04 固定 included，为深度 4 和 6 各自重新运行整批请求。表~\ref{tab:wan} 显示加深树后总验证轮数少了 100，每轮平均返回更多 token；与此同时，非预填充轮中复用主动草稿的比例大约减半，余下普通轮的平均等待时间更长。最终每 token 用时增加 5.72\%。深度 4 在这里测得 63.73 ms/token，而实验 03 的 included 为 65.12 ms/token。报告采用各自组内的对照，避免把链路随时间的变化算作树深收益。
 
+\begin{table}[t]\centering\caption{实验 03 的三种主动起草模式（深度 4）。复用率的分母为全部非预填充轮，等待为普通轮均值。}\label{tab:modes}\small\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}lrrrr@{}}\toprule
+模式 & 复用/非预填充 & 等待 (ms) & TTFT (ms) & ms/tok\\\midrule
+disabled & 0/958 & 137.32 & 417.01 & 67.80\\
+excluded & 104/929 & 144.76 & 449.95 & 68.15\\
+included & 109/944 & 135.43 & 427.39 & 65.12\\\bottomrule
+\end{tabular}\end{table}
 \begin{table}[t]\centering\caption{真实跨机 1.7B 草稿，主动模式为 included。}\label{tab:wan}
 \begin{tabular}{@{}lrr@{}}\toprule
 指标 & 深度 4 & 深度 6\\\midrule
@@ -138,14 +147,12 @@ TTFT 中位数（ms） & 426.74 & 454.53\\
 
 复用条件揭示了一个可能的联系：改变树深会改变提前续写所选的叶子，一旦预测错误，已经做好的提前工作便无法接上本轮确认的序列。数据证实深度 6 的复用率较低。两组运行仍不足以区分复用损失、普通起草变慢和网络波动分别贡献了多少。若要进一步验证，可在两个深度分别关闭主动起草，形成配对对照。
 
-\begin{figure*}[t]\centering\includegraphics[width=.86\textwidth]{figures/rtt-zh.pdf}
-\caption{1.7B 草稿在 A100 上的树深与额外 RTT。每个点覆盖 60 条请求；额外 RTT 在两个方向各注入一半。低延迟下左图部分曲线接近重合，右图显示深树的首次输出代价。}\label{fig:rtt}\end{figure*}
+
 
 \subsection{注入延迟下的首 token 权衡}
 固定深度 4，额外 RTT 为 0、10、20 ms 时，请求时间分别为 47.26、47.20、47.20 ms/token。30 ms 时增至 50.35；100 和 200 ms 时分别为 58.82 和 87.19。200 ms 档相对零档增加 84.5\%。同一提示在全部八档产生相同的有效 token 序列，因此观察到的高延迟开销并非由输出内容改变引起。
 
-\begin{figure}[t]\centering\includegraphics[width=\columnwidth]{figures/stages-zh.pdf}
-\caption{固定深度实验中普通轮的服务端计时和客户端等待。两段计时覆盖的工作可能重叠，相减无法还原纯网络延迟。}\label{fig:stage}\end{figure}
+
 
 图~\ref{fig:stage} 中，注入 RTT 越高，服务端记录的验证阶段均值总体越低。额外 RTT 为 0、20、100、200 ms 时，服务端均值分别为 100.04、94.94、45.21、43.86 ms；客户端等待分别为 107.25、105.89、145.99、245.27 ms。服务端计时覆盖整个验证函数，包括同步及模型前向之外的工作。客户端可以在等待回复期间提前起草，服务端也可在本地缓存重排结束前将回复放入进程间队列。两段时间不一定严格嵌套。
 
@@ -153,10 +160,17 @@ TTFT 中位数（ms） & 426.74 & 454.53\\
 
 
 
-图~\ref{fig:rtt} 给出六档树深与四档延迟的完整组合。额外 100 ms RTT 下，树深从 2 增至 7，1,363 个验证轮中减少了 587 个，每 token 用时从 71.33 降至 52.45 ms；TTFT 中位数从 304.60 增至 371.32 ms。在 0、20、50、100 ms 四档中，深度 7 的每 token 用时均为六个深度的本轮最低值，依次为 43.55、43.58、47.40 和 52.45 ms。若产品关心用户何时看见第一个字，决策依据就与优化整段生成耗时不同。这里研究的是本机代理的附加延迟，真实跨机实验还涉及另一块 GPU 和实际网络路径。
+\begin{figure*}[t]\centering\includegraphics[width=.95\textwidth]{figures/rtt-zh.pdf}
+\caption{1.7B 草稿在 A100 上的树深与额外 RTT。每个点覆盖 60 条请求；额外 RTT 在两个方向各注入一半。低延迟下左图部分曲线接近重合，右图显示深树的首次输出代价。}\label{fig:rtt}\end{figure*}
+
+图~\ref{fig:rtt} 中，在 0、20、50、100 ms 四档额外 RTT 下，14B/1.7B 同卡回环配置的最低请求用时均出现在深度 7，分别为 43.55、43.58、47.40、52.45 ms/token。在 100 ms 档，从深度 2 增至 7 使验证轮数由 1,363 降至 776，请求用时由 71.33 降至 52.45 ms/token，但首批输出的中位等待由 304.60 增至 371.32 ms。
+
+原论文图 10~\cite{specedge} 给出了另一种选择。在使用独立边缘 GPU 的 32B/1.7B 流水部署中，调度器以服务器吞吐为目标，在网络 RTT 为 15、40、50 ms 时分别选择深度 7、5、4。我们在固定预算下比较同卡单请求的用时，横轴为代理注入的额外 RTT。两组实验的模型、部署和指标同时变化。我们的结果表明，在本次扫描范围内，较深的树能摊薄单请求的多轮等待，同时增加首次输出前的开销；两组数据不足以单独确定 RTT 对最优树深的影响。
 
 \subsection{客户端负载均衡与服务吞吐}
-表~\ref{tab:clients} 同时给出整批吞吐与 TTFT。在 5060 上，单草稿为 16.51 token/s；增加第二个工作进程后，固定分配为 14.63，共享队列为 15.31。共享队列比固定分配提高 4.62\% 的整批吞吐，且首 token 中位等待缩短，但仍比单草稿低 7.27\%。
+\begin{figure}[t]\centering\includegraphics[width=\columnwidth]{figures/finish-gap-zh.pdf}
+\caption{两客户端的完工时间差。空心方块为固定分配，实心圆为共享队列。}\label{fig:gap}\end{figure}
+图~\ref{fig:gap} 比较两种调度下的收尾。表~\ref{tab:clients} 同时给出整批吞吐与 TTFT。在 5060 上，单草稿为 16.51 token/s；增加第二个工作进程后，固定分配为 14.63，共享队列为 15.31。共享队列比固定分配提高 4.62\% 的整批吞吐，且首 token 中位等待缩短，但仍比单草稿低 7.27\%。
 
 \begin{table}[t]\centering\caption{一个 14B 验证器配一个或两个 0.6B 草稿客户端。完工差是两个客户端最后一次请求结束时刻之差的绝对值。}\label{tab:clients}
 \begin{tabular}{@{}llrrr@{}}\toprule
@@ -202,7 +216,7 @@ A100 & 共享 & 20.69 & 427 & 0.56\\\bottomrule
 \bibitem{qwen} A. Yang \emph{et al.}, \textit{Qwen3 Technical Report}, 2025. \href{https://arxiv.org/abs/2505.09388}{arXiv:2505.09388}.
 \bibitem{bench} H. Xia \emph{et al.}, “Unlocking efficiency in large language model inference: A comprehensive survey of speculative decoding,” in \emph{Findings of ACL}, 2024. \href{https://aclanthology.org/2024.findings-acl.456/}{ACL Anthology}.
 \end{thebibliography}
-\clearpage\appendices\section{树深与延迟实验的复核}
+\appendices\section{树深与延迟实验的复核}
 下表分别给出图~\ref{fig:rtt} 两个面板的数值。列对应额外 RTT（ms），每个单元格汇总一次包含 60 条请求的运行。沿列比较可以固定延迟，沿行比较可以固定树深。
 \subsection{每 token 请求用时（ms/token）}
 \begin{center}\begin{tabular}{@{}lrrrr@{}}\toprule
@@ -217,11 +231,11 @@ A100 & 共享 & 20.69 & 427 & 0.56\\\bottomrule
 \begin{center}\begin{tabular}{@{}lrrrr@{}}\toprule
 树深 & 0 ms & 20 ms & 50 ms & 100 ms\\\midrule
 2 & 217.56 & 220.96 & 230.69 & 304.60\\
-3 & 230.70 & 234.06 & 243.76 & 317.46\\
+3 & 230.70 & 234.06 & 243.77 & 317.46\\
 4 & 243.44 & 246.70 & 256.31 & 331.30\\
 5 & 257.22 & 260.76 & 269.51 & 344.38\\
-6 & 270.50 & 273.62 & 282.75 & 358.96\\
-7 & 283.87 & 286.98 & 295.80 & 371.31\\\bottomrule\end{tabular}\end{center}
+6 & 270.50 & 273.63 & 282.75 & 358.96\\
+7 & 283.87 & 286.98 & 295.80 & 371.32\\\bottomrule\end{tabular}\end{center}
 \newpage\subsection{从表格数值追溯到请求}
 以深度 2、额外 100 ms 为例，在实验 06 的逐请求表中选择 \texttt{rtt-100ms-depth-2} 条件。将 60 个互异的请求 ID 与清单核对，按式（1）计算 token 加权的请求用时，再对首 token 时间单独取中位数。若改为先求每条请求的延迟与 token 数之比，再对 60 个比值取中位数，得到的是另一种统计量。
 

@@ -6,7 +6,7 @@
 
 [English overview](README.en.md) · [实验方法](docs/methodology.md) · [结果分析](docs/results.md) · [环境准备](setup/README.md) · [SpecEdge 上游](https://github.com/kaist-ina/specedge/tree/1edcaf02ffc41a7b57726450c5357ed216a3b9bc)
 
-[项目报告（第二版，中英文 PDF 与源码）](report/)
+**项目报告（第二版）**　[英文 PDF](report/SpecEdge-Workshop-EN.pdf) · [中文 PDF](report/SpecEdge-Workshop-ZH.pdf) · [源码与版本记录](report/)
 
 ## 系统与实现
 

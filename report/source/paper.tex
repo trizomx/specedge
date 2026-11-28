@@ -5,7 +5,7 @@
 \usepackage[hidelinks]{hyperref}
 \newcommand{\mspt}{\,ms/token}
 \title{When Does a Deeper Draft Tree Pay Off?\\Speculative Decoding with an A100 and RTX~5060}
-\author{\IEEEauthorblockN{Cloud Computing Course Project}}
+\author{\IEEEauthorblockN{Cloud Computing Course Project}\IEEEauthorblockA{\url{https://github.com/trizomx/specedge}}}
 \begin{document}
 \maketitle
 \fontsize{10}{12}\selectfont
@@ -13,6 +13,7 @@
 \begin{abstract}
 A draft model can save calls to a language-model verifier while increasing the time a user waits for an answer. We study this trade-off in an implementation based on SpecEdge, using a Qwen3-14B BF16 verifier on an NVIDIA A100 and 0.6B or 1.7B draft models. Our harness supports in-process execution, colocated gRPC, and a remote RTX 5060 draft client. Across 67 cooperative configurations, each evaluated on the same 60 prompts, placement changed the preferred tree depth. In the remote depth comparison, increasing depth from four to six removed 100 of 1,000 verification rounds, yet raised request time from 63.73 to 67.38 ms per output token. In a controlled loopback experiment with 100 ms of added round-trip delay, depth seven cut time per token by 26.5\% relative to depth two but increased median time to first output from 305 to 371 ms. A shared queue narrowed the finish-time gap between two colocated draft clients from 4.04 to 0.56 s with little change in aggregate throughput. These measurements identify when a reduction in rounds or a better division of work translates into an end-to-end benefit.
 \end{abstract}
+\begin{IEEEkeywords}Speculative decoding, edge computing, inference latency, workload scheduling.\end{IEEEkeywords}
 
 \section{Introduction}
 Consider a service that owns an A100 and can also use a consumer GPU at the edge. It can keep both language models on the server, move a draft model to the edge, or run two draft clients to keep requests in flight. Each choice changes the resource paid for on every decoding round. A remote client pays for a network exchange. A colocated client shares the accelerator with its verifier. A deeper tree can save verification rounds in either setting, but its construction delays the first output, and some of its branches will never become part of the response.
@@ -30,30 +31,25 @@ Leviathan, Kalman, and Matias showed how a cheaper model can propose a sequence 
 SpecInfer organizes candidates into trees and verifies candidate sequences in parallel~\cite{specinfer}. A tree can represent alternatives near an uncertain prefix while extending a likely sequence farther ahead. SpecExec explores a related trade-off on consumer devices by constructing a tree of likely continuations and verifying it in one pass, including settings where loading offloaded parameters dominates the cost~\cite{specexec}. Our target fits on the A100. Here, increasing depth under a fixed node budget changes how much of that budget can be spent on alternative branches. It also changes the exposure to per-round communication. These conditions motivate measuring several depths with each placement.
 
 \subsection{Distributed edge-assisted serving}
-Park, Cho, and Han combine proactive drafting with interleaved request scheduling and report a $2.22\times$ server throughput improvement for SpecEdge in their evaluation~\cite{specedge}. We inherit their client, verifier, candidate-tree logic, and proactive modes from a pinned release~\cite{upstream}. Our experiments vary physical placement and use at most two draft clients. The two-client experiments purposely place both drafts on one GPU and configure a maximum verifier batch size of one. They measure the marginal value of a second client under a shared resource constraint. They do not reproduce the scheduling capacity or hardware scaling represented by the original throughput figure.
+Park et al. compare server-only tree-based speculative decoding with a deployment that moves drafting to separate RTX 4090 GPUs and interleaves verification requests on an A100. At verification batch size one, the latter achieves $2.22\times$ the server throughput of the former on average (Table~1 of~\cite{specedge}). We retain the released inference paths~\cite{upstream} and hold the physical GPU count fixed. Our two-client experiment measures how a second worker sharing the draft GPU changes the time to finish a batch of requests.
 
 For the same reason, output length is part of the experimental setting. We cap the comparison at 64 new tokens to run a broad set of paired conditions. The SpecEdge paper describes a maximum of 256 output tokens per query in its evaluation setup~\cite{specedge}. Short outputs give first-round and setup effects more weight. We therefore report an engineering evaluation built on the released code and give the sampling and timing settings for each reference.
 
 \section{System Design and Implementation}
 \subsection{Deployment paths}
-All models belong to the Qwen3 family~\cite{qwen}. The verifier runs Qwen3-14B in BF16 on an A100-SXM4 with 40 GB. The draft is Qwen3-0.6B or Qwen3-1.7B in BF16. The remote client runs under Ubuntu in Windows Subsystem for Linux on an RTX 5060 with 8 GB. We use a common upstream revision for all paths. The launchers select the model directories, construct experiment-specific configurations, capture results, and check the environment before a run. Table~\ref{tab:paths} lists the resulting resource assignments.
+All models belong to the Qwen3 family~\cite{qwen}. The verifier runs Qwen3-14B in BF16 on an A100-SXM4 with 40 GB. The draft is Qwen3-0.6B or Qwen3-1.7B in BF16. The remote client runs under Ubuntu in Windows Subsystem for Linux on an RTX 5060 with 8 GB. We use a common upstream revision for all paths. The launchers select the model directories, construct experiment-specific configurations, capture results, and check the environment before a run. Figure~\ref{fig:paths} lists the resulting resource assignments.
 
-\begin{table}[t]\centering
-\caption{Resource placement and validation path.}\label{tab:paths}
-\begin{tabular}{@{}lll@{}}\toprule
-Path & Draft placement & Verification boundary\\\midrule
-In-process & A100 & Same Python process\\
-Loopback & A100 & Local gRPC process\\
-Remote & RTX 5060 & Network gRPC to A100\\
-Target only & None & A100 generation loop\\\bottomrule
-\end{tabular}\end{table}
+\begin{figure}[t]\centering\includegraphics[width=\columnwidth]{figures/placement.pdf}
+\caption{Draft and verification paths. In the delay sweeps only, a proxy holds traffic on both legs of the loopback path. The target-only reference runs the verifier alone.}\label{fig:paths}\end{figure}
 
 The draft client owns a request until completion. It expands a candidate tree for the current prefix, submits it for validation, incorporates the target's decision, and continues from the resulting prefix. Model weights stay on their assigned devices. The distributed protocol carries the candidate representation, including token and position information and the metadata needed for tree verification. The response identifies target choices from which the client updates its sequence. This ownership matters for the scheduler: two clients can make progress on two prompts concurrently, while each individual prompt still depends on its previous verification result.
 
 The in-process path calls the local inference machinery without an RPC. The loopback path preserves the client/server interfaces on a single A100. Moving from the former to the latter changes process scheduling, request handling, and opportunities for GPU work to overlap. The remote path keeps the interface but relocates the draft computation to a consumer GPU. Comparing these paths provides an operator-level estimate of the cost of choosing a deployment. Attributing their entire difference to transport would require a separate matched microbenchmark.
 
 \subsection{Draft depth and proactive work}
-The collaborative configurations use a tree budget of 32. Depth bounds how far a candidate path can extend from the current prefix. When the client requests validation it can use part of the waiting interval to start a continuation from a predicted leaf. Reuse requires both the selected leaf position and the predicted root token of that continuation to agree with the verifier. A longer candidate path can deliver more committed tokens on a successful round while making the previously chosen continuation less useful.
+\begin{figure}[t]\centering\includegraphics[width=\columnwidth]{figures/round.pdf}
+\caption{One gRPC round with proactive drafting enabled. Each proxy leg holds traffic for half the injected delay. Blocks show event order; client and verifier timers can overlap. When a round first reaches 64 new tokens or EOS, its full time is charged and only eligible output is counted.}\label{fig:round}\end{figure}
+Figure~\ref{fig:round} shows the message sequence for one verification round. The collaborative configurations use a tree budget of 32. Depth bounds how far a candidate path can extend from the current prefix. When the client requests validation it can use part of the waiting interval to start a continuation from a predicted leaf. Reuse requires both the selected leaf position and the predicted root token of that continuation to agree with the verifier. A longer candidate path can deliver more committed tokens on a successful round while making the previously chosen continuation less useful.
 
 We preserve the three upstream modes. With \emph{disabled}, the client does not proactively extend the tree during verification. Both \emph{excluded} and \emph{included} enable such work. When proactive work can be reused, included deducts its configured depth from the next regular drafting allowance. This distinction prevents a misleading comparison in which excluded is treated as the absence of proactive computation. We log total validation rounds, ordinary decode rounds, returned tokens, and reuse indicators separately. Ordinary-round statistics omit the initial prefill and terminal rounds. The denominator for reuse is all non-prefill rounds.
 
@@ -101,7 +97,7 @@ The experiment scripts separate model preparation from measurement. A researcher
 
 For an offline audit, the essential artifacts are the prompt manifest, configuration summary, and per-request measurements. A reader can join the manifest to the measurements by request ID, count distinct inputs per condition, and reconstruct the two timing metrics above. The concurrency tables additionally retain client IDs and timestamps relative to the first start in each group. A single sum of output tokens then supports two distinct questions: how much time a request spent in the system, and how quickly the entire workload finished. The published records omit generated prose and machine addresses, neither of which enters these calculations.
 
-\begin{figure*}[t]\centering\includegraphics[width=.85\textwidth]{figures/depth.pdf}
+\begin{figure*}[t]\centering\includegraphics[width=.95\textwidth]{figures/depth.pdf}
 \caption{Tree depth with a fixed candidate budget of 32. Both panels use the same vertical scale. Points are separate workload passes; connecting lines join adjacent depth settings.}\label{fig:depth}\end{figure*}
 
 \section{Evaluation}
@@ -115,10 +111,17 @@ The loopback path behaved differently. Depth four remained the minimum for 0.6B,
 Round measurements help explain the 1.7B loopback result. From depth four to seven the mean regular drafting time rose from 53.40 to 92.86 ms per ordinary round. Mean client wait changed little, from 107.06 to 106.82 ms. Total verification rounds fell from 1,007 to 776, and ordinary rounds returned 3.65 versus 4.84 tokens on average. The deeper tree therefore paid a larger local cost fewer times. Its advantage over depth four arose despite the cost of each draft, a distinction that would be invisible in throughput alone.
 
 \subsection{Remote execution trades fewer calls for more expensive rounds}
-At depth four on the real network, disabled, excluded, and included yielded 67.80, 68.15, and 65.12\mspt, respectively. Included reduced request time per token by 3.96\% relative to disabled. Median TTFT, however, increased from 417.0 to 427.4 ms. This is a modest within-run result. It supports measuring proactive work for a particular link and device pair, without establishing a universal ordering for the three modes.
+At depth four on the real network (Table~\ref{tab:modes}), disabled, excluded, and included yielded 67.80, 68.15, and 65.12\mspt, respectively. Included reduced request time per token by 3.96\% relative to disabled. Median TTFT, however, increased from 417.0 to 427.4 ms. This is a modest within-run result. It supports measuring proactive work for a particular link and device pair, without establishing a universal ordering for the three modes.
 
 Experiment 04 then fixed included and ran its own depth-four control and depth-six treatment. Table~\ref{tab:wan} shows why fewer RPCs are not a sufficient objective. The deeper tree eliminated 100 verification rounds and increased the mean returned block size. At the same time the fraction of non-prefill rounds reusing a proactive continuation roughly halved. The surviving ordinary rounds had longer mean waits. Overall request time per token rose by 5.72\%. The use of a separate depth-four control matters: its 63.73\mspt{} differs from the 65.12\mspt{} in the preceding mode experiment on the same physical deployment.
 
+\begin{table}[t]\centering\caption{Proactive modes at depth four (experiment 03). Reuse counts include all non-prefill rounds. Wait is the ordinary-round mean.}\label{tab:modes}\small\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}lrrrr@{}}\toprule
+Mode & Reuse & Wait (ms) & TTFT (ms) & ms/tok\\\midrule
+disabled & 0/958 & 137.32 & 417.01 & 67.80\\
+excluded & 104/929 & 144.76 & 449.95 & 68.15\\
+included & 109/944 & 135.43 & 427.39 & 65.12\\\bottomrule
+\end{tabular}\end{table}
 \begin{table}[t]\centering\caption{Remote 1.7B drafting with proactive mode included.}\label{tab:wan}
 \begin{tabular}{@{}lrr@{}}\toprule
 Metric & Depth 4 & Depth 6\\\midrule
@@ -133,14 +136,13 @@ Request time (ms/token) & 63.73 & 67.38\\\bottomrule
 
 The reuse test gives one plausible connection between depth and performance. Increasing depth changes which leaf is chosen for early continuation; when that prediction fails, the early work cannot extend the accepted sequence. The archived counts establish a lower reuse fraction for the deeper tree. They cannot determine how much of the final slowdown came from lost reuse, longer regular drafts, or variation in the network. A matched run that disables proactive drafting at both depths would isolate part of that interaction.
 
-\begin{figure*}[t]\centering\includegraphics[width=.86\textwidth]{figures/rtt.pdf}
-\caption{Depth--delay interaction with a 1.7B draft on the A100. Each point represents 60 requests. The additional RTT is split across both directions. Low-delay curves nearly coincide for request time; the right panel shows the cost of deeper trees before the first output.}\label{fig:rtt}\end{figure*}
+\begin{figure*}[t]\centering\includegraphics[width=.95\textwidth]{figures/stages.pdf}
+\caption{Fixed-depth RTT sweep. Left: request time per eligible token. Right: ordinary-round client wait and server elapsed time. Their timing intervals overlap.}\label{fig:stage}\end{figure*}
 
 \subsection{Injected delay exposes a first-token trade-off}
 At depth four, adding 0, 10, or 20 ms RTT produced 47.26, 47.20, and 47.20\mspt. At 30 ms the value rose to 50.35\mspt; at 100 and 200 ms it reached 58.82 and 87.19\mspt. The 200 ms condition was 84.5\% above the zero-delay value. All eight conditions produced the same eligible output sequence per prompt. The increase at high RTT therefore cannot be attributed to a different mix of generated outputs in this sweep.
 
-\begin{figure}[t]\centering\includegraphics[width=\columnwidth]{figures/stages.pdf}
-\caption{Ordinary-round timers from the fixed-depth RTT sweep. The two clocks cover overlapping work; subtracting them does not recover network latency.}\label{fig:stage}\end{figure}
+
 
 A striking detail is that the verifier's measured service interval fell as the injected RTT increased (Fig.~\ref{fig:stage}). The mean was 100.04 ms at zero added RTT, 94.94 ms at 20 ms, 45.21 ms at 100 ms and 43.86 ms at 200 ms. The corresponding ordinary-round client waits were 107.25, 105.89, 145.99 and 245.27 ms. The server timer surrounds the verification function, including synchronization and work beyond the model forward pass. The client may execute a proactive draft while awaiting the response. Moreover, the server can enqueue a reply before finishing local cache reordering. These intervals need not nest exactly.
 
@@ -148,10 +150,17 @@ One possible explanation is that an outgoing delay separates draft work from ver
 
 
 
-The full matrix in Fig.~\ref{fig:rtt} shows how the choice of objective changes a depth decision. At 100 ms added RTT, increasing depth from two to seven removed 587 of 1,363 verification rounds and lowered request time from 71.33 to 52.45\mspt. Median TTFT increased from 304.60 to 371.32 ms. Across 0, 20, 50, and 100 ms, depth seven achieved the lowest measured ms/token among the six tested depths: 43.55, 43.58, 47.40, and 52.45, respectively. An application concerned with the first visible output would make a different choice from one minimizing the time to deliver the whole answer. RTT here is an injected perturbation on loopback; the remote tree comparison measured a different GPU and an actual network path.
+\begin{figure*}[t]\centering\includegraphics[width=.95\textwidth]{figures/rtt.pdf}
+\caption{Depth--delay interaction with a 1.7B draft on the A100. Each point represents 60 requests. The additional RTT is split across both directions. Low-delay curves nearly coincide for request time; the right panel shows the cost of deeper trees before the first output.}\label{fig:rtt}\end{figure*}
+
+In Fig.~\ref{fig:rtt}, depth seven gives the lowest request time for the colocated 14B/1.7B pair at all four added RTTs (0, 20, 50 and 100 ms): 43.55, 43.58, 47.40 and 52.45\mspt, respectively. At 100 ms, moving from depth two to seven reduces verification rounds from 1,363 to 776 and request time from 71.33 to 52.45\mspt. Median time to first output rises from 304.60 to 371.32 ms.
+
+Figure~10 of Park et al.~\cite{specedge} illustrates a different depth choice. For a pipelined 32B/1.7B deployment with separate edge GPUs, their scheduler selects depths seven, five and four at network RTTs of 15, 40 and 50 ms to maximize server throughput. Our sweep measures single-request time at a fixed tree budget on one GPU, with delay added by a loopback proxy. Within our tested range, deeper drafting can amortize repeated waits while delaying the first output. The two studies vary model size, placement and objective together, so their depth choices cannot be attributed to RTT alone.
 
 \subsection{Balancing clients and increasing capacity are separate outcomes}
-Table~\ref{tab:clients} reports whole-batch throughput and TTFT. On the 5060, the single draft worker was fastest at 16.51 tokens/s. Fixed assignment reduced throughput to 14.63 tokens/s, while a shared queue recovered part of the loss at 15.31 tokens/s. Relative to fixed assignment, the shared queue improved throughput by 4.62\% and reduced the median wait for first output. It still fell 7.27\% below single-worker throughput.
+\begin{figure}[t]\centering\includegraphics[width=\columnwidth]{figures/finish-gap.pdf}
+\caption{Difference between the final completion times of two clients. Open squares denote fixed assignment and filled circles denote a shared queue.}\label{fig:gap}\end{figure}
+Figure~\ref{fig:gap} compares the two workers’ finish times under each assignment policy. Table~\ref{tab:clients} reports whole-batch throughput and TTFT. On the 5060, the single draft worker was fastest at 16.51 tokens/s. Fixed assignment reduced throughput to 14.63 tokens/s, while a shared queue recovered part of the loss at 15.31 tokens/s. Relative to fixed assignment, the shared queue improved throughput by 4.62\% and reduced the median wait for first output. It still fell 7.27\% below single-worker throughput.
 
 \begin{table}[t]\centering\caption{One or two 0.6B draft workers with one 14B verifier. Gap is the difference between the two clients' final completion times.}\label{tab:clients}
 \begin{tabular}{@{}llrrr@{}}\toprule
@@ -197,7 +206,7 @@ The engineering question in edge-assisted decoding is how much verified output a
 \bibitem{qwen} A. Yang \emph{et al.}, \textit{Qwen3 Technical Report}, 2025. \href{https://arxiv.org/abs/2505.09388}{arXiv:2505.09388}.
 \bibitem{bench} H. Xia \emph{et al.}, “Unlocking efficiency in large language model inference: A comprehensive survey of speculative decoding,” in \emph{Findings of ACL}, 2024. \href{https://aclanthology.org/2024.findings-acl.456/}{ACL Anthology}.
 \end{thebibliography}
-\clearpage\appendices\section{Reproducing the depth and latency comparisons}
+\appendices\section{Reproducing the depth and latency comparisons}
 The tables below give the numerical values behind the two panels of Fig.~\ref{fig:rtt}. Columns give the additional RTT in milliseconds. Each cell summarizes one 60-request pass. Compare values down a column to hold the delay fixed, or across a row to hold the tree depth fixed.
 \subsection{Request time (ms/token)}
 \begin{center}\begin{tabular}{@{}lrrrr@{}}\toprule
@@ -212,12 +221,12 @@ Depth & 0 ms & 20 ms & 50 ms & 100 ms\\\midrule
 \begin{center}\begin{tabular}{@{}lrrrr@{}}\toprule
 Depth & 0 ms & 20 ms & 50 ms & 100 ms\\\midrule
 2 & 217.56 & 220.96 & 230.69 & 304.60\\
-3 & 230.70 & 234.06 & 243.76 & 317.46\\
+3 & 230.70 & 234.06 & 243.77 & 317.46\\
 4 & 243.44 & 246.70 & 256.31 & 331.30\\
 5 & 257.22 & 260.76 & 269.51 & 344.38\\
-6 & 270.50 & 273.62 & 282.75 & 358.96\\
-7 & 283.87 & 286.98 & 295.80 & 371.31\\\bottomrule\end{tabular}\end{center}
-\newpage\subsection{Tracing a cell back to its requests}
+6 & 270.50 & 273.63 & 282.75 & 358.96\\
+7 & 283.87 & 286.98 & 295.80 & 371.32\\\bottomrule\end{tabular}\end{center}
+\subsection{Tracing a cell back to its requests}
 For depth two and 100 ms, select the experiment 06 request records labeled \texttt{rtt-100ms-depth-2}. Check the 60 distinct identifiers against the manifest. Recompute the token-weighted request time using (1) and the median of the first-token field separately. Sorting the individual request ratios and taking their median answers a different question and will not reproduce the first table.
 
 To test the fixed-output control, join these records to depth two at zero added delay by request ID. Compare the stored output digest for each matched pair. This check is meaningful at fixed depth; pairing depth two and depth seven would alter an algorithm parameter in addition to the link condition.
