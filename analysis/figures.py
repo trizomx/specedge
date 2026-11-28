@@ -7,6 +7,8 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 from matplotlib.ticker import MaxNLocator
 
+from subgroups import category_rows
+
 ROOT = Path(__file__).resolve().parents[1]
 DEST = ROOT / "docs" / "figures"
 DEST.mkdir(parents=True, exist_ok=True)
@@ -52,7 +54,7 @@ for ax, task, field, title in zip(axes, [3, 4], ["proactive", "tree_depth"],
     data = rows(task)
     vals = [float(r["comparison_ms_per_token"]) for r in data]
     bars = ax.bar([r[field] for r in data], vals, color=COLORS[:len(vals)], width=0.58)
-    ax.bar_label(bars, fmt="%.1f", padding=3)
+    ax.bar_label(bars, fmt="%.2f", padding=3)
     ax.set(title=title, ylim=(0, 80), ylabel="Request time (ms/token)")
 finish(fig, "wan")
 
@@ -62,14 +64,14 @@ axes[0].set(title="a   Fixed depth 4", xlabel="Added RTT (ms)", ylabel="Request 
 for i, delay in enumerate([0, 20, 50, 100]):
     series(axes[1], [r for r in rows(6) if int(r["added_rtt_ms"]) == delay],
            "depth", "comparison_ms_per_token", f"{delay} ms", i)
-axes[1].set(title="b   Tree depth by added RTT", xlabel="Tree depth", xticks=range(2, 8))
+axes[1].set(title="b   Tree depth by added RTT", xlabel="Tree depth", ylabel="Request time (ms/token)", xticks=range(2, 8))
 axes[1].legend(frameon=False, ncol=2, fontsize=9)
 finish(fig, "rtt-depth")
 
 fig, axes = plt.subplots(1, 2, figsize=(8.2, 3.3), layout="constrained")
 for i, (ax, field, label) in enumerate(zip(axes, ["tokens_per_second", "median_ttft_ms"],
                                           ["Batch throughput (token/s)", "Median TTFT (ms)"])):
-    for j, (task, title) in enumerate([(7, "RTX 5060 + A100"), (9, "A100 only")]):
+    for j, (task, title) in enumerate([(7, "RTX 5060 + A100"), (8, "A100 only")]):
         data = rows(task)
         ax.bar([n + (j - 0.5) * 0.36 for n in range(3)], [float(r[field]) for r in data],
                width=0.36, color=COLORS[j], label=title)
@@ -78,3 +80,16 @@ for i, (ax, field, label) in enumerate(zip(axes, ["tokens_per_second", "median_t
     ax.yaxis.set_major_locator(MaxNLocator(nbins=5))
 axes[0].legend(frameon=False, fontsize=8)
 finish(fig, "concurrency")
+
+
+# Separate panels keep the greedy reference and sampling runs identifiable.
+categories = list(category_rows())
+fig, axes = plt.subplots(1, 3, sharey=True, sharex=True, figsize=(9.8, 5.1), layout="constrained")
+for ax, task, title in zip(axes, [0, 1, 3], ["a   Greedy reference", "b   In-process, 0.6B", "c   WAN, included"]):
+    data = [r for r in categories if r["task"] == task]
+    labels = [f"{r['category']}  (n={r['requests']})" for r in data]
+    ax.scatter([r["ms_per_token"] for r in data], range(len(data)), color=COLORS[0], s=24)
+    ax.set(title=title, xlabel="Time (ms/token)", yticks=range(len(data)), yticklabels=labels,
+           xlim=(15, 85))
+axes[0].invert_yaxis()
+finish(fig, "category")

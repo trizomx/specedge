@@ -7,7 +7,7 @@ from pathlib import Path
 from statistics import median
 
 ROOT = Path(__file__).resolve().parents[1] / "experiments"
-EXPECTED = {0: 1, 1: 12, 2: 12, 3: 3, 4: 2, 5: 8, 6: 24, 7: 3, 9: 3}
+EXPECTED = {0: 1, 1: 12, 2: 12, 3: 3, 4: 2, 5: 8, 6: 24, 7: 3, 8: 3}
 
 
 def read(path):
@@ -59,7 +59,7 @@ def main():
             else:
                 check(latency, result["total_timed_ms"])
                 check(tokens * 1000 / latency, result["tokens_per_second"])
-            if task in (7, 9):
+            if task in (7, 8):
                 wall = (max(int(r["end_offset_ns"]) for r in records) -
                         min(int(r["start_offset_ns"]) for r in records)) / 1e9
                 check(wall, result["wall_seconds"])

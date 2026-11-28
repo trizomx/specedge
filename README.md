@@ -2,9 +2,9 @@
 
 基于 SpecEdge 的 Qwen3-14B BF16 实验，研究两个问题：草稿模型与验证模型放在哪里，每次验证前应起草多深的候选树？我们在 NVIDIA A100-SXM4 40 GB 和 RTX 5060 8 GB 上实现并比较进程内、同卡 gRPC 和真实跨机三种部署，随后测量网络延迟及并发草稿对系统的影响。
 
-**实验范围**　8 项协同实验，67 组配置，每组使用相同的 60 条 SpecBench 请求，另有 1 组无草稿参考。公开数据包含 4,080 次逐请求观测。实验脚本与结果按原任务编号对应。
+**实验范围**　8 项协同实验，67 组配置，每组使用相同的 60 条 SpecBench 请求，另有 1 组无草稿参考。公开数据包含 4,080 次逐请求观测。实验 01–08 连续编号，00 为独立参考基线。
 
-[实验方法](docs/methodology.md) · [结果分析](docs/results.md) · [环境准备](setup/README.md) · [SpecEdge 上游](https://github.com/kaist-ina/specedge/tree/1edcaf02ffc41a7b57726450c5357ed216a3b9bc)
+[English overview](README.en.md) · [实验方法](docs/methodology.md) · [结果分析](docs/results.md) · [环境准备](setup/README.md) · [SpecEdge 上游](https://github.com/kaist-ina/specedge/tree/1edcaf02ffc41a7b57726450c5357ed216a3b9bc)
 
 ## 主要结果
 
@@ -31,7 +31,7 @@
 | [05 · 额外 RTT](experiments/05-rtt-sweep/) | 固定深度 4，额外 RTT 0–200 ms | 8 |
 | [06 · 树深 × RTT](experiments/06-depth-rtt/) | 深度 2–7 × 额外 RTT 0 / 20 / 50 / 100 ms | 24 |
 | [07 · 跨机双草稿](experiments/07-wan-dual-draft/) | 单 5060 上单草稿与两种双草稿调度 | 3 |
-| [09 · 同卡双草稿](experiments/09-colocated-dual-draft/) | 14B 与一个或两个 0.6B 共享 A100 | 3 |
+| [08 · 同卡双草稿](experiments/08-colocated-dual-draft/) | 14B 与一个或两个 0.6B 共享 A100 | 3 |
 
 ## 复核与复现
 
@@ -39,6 +39,7 @@
 
 ```bash
 python3 analysis/verify.py
+python3 analysis/subgroups.py
 uv run --no-project --with matplotlib python analysis/figures.py
 ```
 
