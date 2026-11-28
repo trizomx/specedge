@@ -1,0 +1,5 @@
+English: paper.tex
+Chinese: paper-zh.tex
+Both documents use the IEEEtran conference class, 10 pt body type and 12 pt leading. Each includes references and a numerical appendix.
+Build with Tectonic, or XeLaTeX twice per entry point. Keep the figures directory beside both TeX files. On Overleaf choose XeLaTeX. Times New Roman and Songti SC are used when available; the fallback fonts are TeX Gyre Termes and Fandol Song.
+The course-project author line is a placeholder for the final authors and affiliation.
