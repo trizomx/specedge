@@ -1,0 +1,15 @@
+target-only  worker.log
+llama_prepare_model_devices: using device CUDA0 (NVIDIA GeForce RTX 5090) (0000:00:08.0) - 31589 MiB free
+load_tensors: offloaded 41/41 layers to GPU
+load_tensors:        CUDA0 model buffer size = 10946.13 MiB
+
+single-gpu  q6-verifier-8800.log
+llama_prepare_model_devices: using device CUDA0 (NVIDIA GeForce RTX 5090) (0000:00:08.0) - 31589 MiB free
+load_tensors: offloaded 41/41 layers to GPU
+load_tensors:        CUDA0 model buffer size = 10946.13 MiB
+
+wan  q6-verifier-8800.log
+llama_prepare_model_devices: using device CUDA0 (NVIDIA GeForce RTX 5090) (0000:00:08.0) - 31589 MiB free
+load_tensors: offloaded 41/41 layers to GPU
+load_tensors:        CUDA0 model buffer size = 10946.13 MiB
+
