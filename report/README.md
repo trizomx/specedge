@@ -6,5 +6,5 @@
 
 ## 版本记录
 
-- [第二版归档](v2/)：六幅黑白矢量图，补充原论文的吞吐基线和树深对照。
+- [第二版归档](https://github.com/trizomx/specedge/tree/07e6a82862d01a01f667cc560c7bb2881cfeaff6/report/v2)：六幅黑白矢量图，补充原论文的吞吐基线和树深对照。
 - [初稿归档](https://github.com/trizomx/specedge/tree/6e2e327e60ee20a6ac858066ca7d227640a05a00/report)：中英文 PDF、对应源码及插图。
