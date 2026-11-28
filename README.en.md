@@ -41,3 +41,11 @@ uv run --no-project --with matplotlib python analysis/figures.py
 The first command verifies the published summaries against the request records. The second regenerates the category and client completion tables. The third renders the SVG figures. Each experiment directory provides per-request measurements and instructions for invoking its GPU launcher.
 
 The [historical archive](https://github.com/trizomx/specedge/tree/legacy-q6/archive) contains the earlier A100 greedy controls and RTX 5090 Q6 study.
+
+## Acknowledgments and citation
+
+We thank Jinwoo Park, Seunggeun Cho, and Dongsu Han of KAIST INA Lab for releasing the SpecEdge implementation and experimental configurations. We use their candidate-tree construction, target verification, and proactive drafting mechanisms. This course project adds deployment and timing scripts, a bidirectional delay proxy, two-client work assignment, and per-request validation. [Original repository](https://github.com/kaist-ina/specedge) · [Upstream revision used in this study, `1edcaf02`](https://github.com/kaist-ina/specedge/tree/1edcaf02ffc41a7b57726450c5357ed216a3b9bc) · [Upstream license](docs/UPSTREAM-LICENSE.txt)
+
+**Original paper**　Jinwoo Park, Seunggeun Cho, and Dongsu Han. “SpecEdge: Scalable Edge-Assisted Serving Framework for Interactive LLMs.” *NeurIPS*, 2025. [Conference proceedings](https://proceedings.neurips.cc/paper_files/paper/2025/hash/8587069d00a69d0ea498d547fffad6dd-Abstract-Conference.html)
+
+We thank the Qwen team for the model checkpoints and the Spec-Bench authors for the evaluation workload. [Qwen3-14B](https://huggingface.co/Qwen/Qwen3-14B) · [Qwen3-1.7B](https://huggingface.co/Qwen/Qwen3-1.7B) · [Qwen3-0.6B](https://huggingface.co/Qwen/Qwen3-0.6B) · [Spec-Bench repository](https://github.com/hemingkx/Spec-Bench)

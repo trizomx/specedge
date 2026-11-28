@@ -61,3 +61,11 @@ uv run --no-project --with matplotlib python analysis/figures.py
 无草稿参考使用温度 0 和上游生成周期计时；协同实验使用验证温度 0.7 和请求计时。单客户端每 token 用时与双客户端整批吞吐的计算方式见方法页。
 
 早期 A100 BF16 温度 0 对照与 RTX 5090 Q6 实验另见[完整历史归档](https://github.com/trizomx/specedge/tree/legacy-q6/archive)。
+
+## 致谢与引用
+
+感谢 KAIST INA Lab 的 Jinwoo Park、Seunggeun Cho 和 Dongsu Han 公开 SpecEdge 的实现与实验配置。本文档中的候选树构建、目标模型验证和主动起草机制沿用其工作。本课程项目在此基础上实现了部署与计时脚本、双向延迟代理、双客户端任务分配和逐请求校验。[原作者仓库](https://github.com/kaist-ina/specedge) · [本实验使用的上游提交 `1edcaf02`](https://github.com/kaist-ina/specedge/tree/1edcaf02ffc41a7b57726450c5357ed216a3b9bc) · [上游许可全文](docs/UPSTREAM-LICENSE.txt)
+
+**原论文**　Jinwoo Park, Seunggeun Cho, and Dongsu Han. “SpecEdge: Scalable Edge-Assisted Serving Framework for Interactive LLMs.” *NeurIPS*, 2025. [会议论文页面](https://proceedings.neurips.cc/paper_files/paper/2025/hash/8587069d00a69d0ea498d547fffad6dd-Abstract-Conference.html)
+
+感谢 Qwen 团队发布本实验使用的模型，以及 Spec-Bench 作者公开评测工作负载。[Qwen3-14B](https://huggingface.co/Qwen/Qwen3-14B) · [Qwen3-1.7B](https://huggingface.co/Qwen/Qwen3-1.7B) · [Qwen3-0.6B](https://huggingface.co/Qwen/Qwen3-0.6B) · [Spec-Bench 仓库](https://github.com/hemingkx/Spec-Bench)
