@@ -6,6 +6,21 @@
 
 [English overview](README.en.md) · [实验方法](docs/methodology.md) · [结果分析](docs/results.md) · [环境准备](setup/README.md) · [SpecEdge 上游](https://github.com/kaist-ina/specedge/tree/1edcaf02ffc41a7b57726450c5357ed216a3b9bc)
 
+## 系统与实现
+
+![三种部署共用 A100 上的 14B 验证器。草稿可位于同一进程、同卡的另一进程，或远端 RTX 5060。](docs/figures/deployment.svg)
+
+实验 07 的两个草稿进程都在同一张 5060 上。实验 08 则让两份草稿与验证器共用一张 A100。图中箭头表示一轮候选提交和验证回复；两个客户端并发时各自推进独立请求。
+
+候选树生成、目标验证和主动起草模式沿用上游 SpecEdge。本项目实现了部署、扰动、调度与计量工具。下表将每项实现直接对应到可检查的结果。
+
+| 本项目实现 | 实现入口 | 数据证据 |
+|---|---|---|
+| 在三种路径上运行相同提示，按有效输出 token 统计请求耗时 | [请求时间与输出计数](https://github.com/trizomx/specedge/blob/1be1e0da5dbf1dc2f139cbfc7fdc727e903b869e/experiments/01-inprocess-depth/a100_14b_bf16_single_gpu_inprocess_full_2_7_t07_v3.sh#L449-L456) | [进程内扫描](experiments/01-inprocess-depth/summary.csv) · [同卡 gRPC 扫描](experiments/02-grpc-depth/summary.csv) · [跨机对照](experiments/04-wan-depth/summary.csv) |
+| 在两个方向分别保持流量，记录实际附加延迟 | [双向代理](https://github.com/trizomx/specedge/blob/1be1e0da5dbf1dc2f139cbfc7fdc727e903b869e/experiments/05-rtt-sweep/a100_14b_bf16_grpc_delay_full_8_t07_v3.sh#L522-L553) | [八档 RTT 的去程、回程保持时间及验证耗时](experiments/05-rtt-sweep/summary.csv) |
+| 用事务领取独立请求，对照固定分配与共享队列 | [队列与领取逻辑](https://github.com/trizomx/specedge/blob/1be1e0da5dbf1dc2f139cbfc7fdc727e903b869e/experiments/08-colocated-dual-draft/a100_14b_bf16_dual_06b_task8.sh#L167-L193) | [逐客户端完工时刻](docs/data/completion.csv)。同卡完工差从 **4.04 s** 缩至 **0.56 s**，整批吞吐几乎持平。 |
+| 逐条件核验请求身份、计时及固定深度下跨 RTT 的输出摘要 | [离线校验](https://github.com/trizomx/specedge/blob/1be1e0da5dbf1dc2f139cbfc7fdc727e903b869e/analysis/verify.py#L30-L73) | [深度 × RTT 的逐请求记录](experiments/06-depth-rtt/requests.csv) |
+
 ## 主要结果
 
 | 研究问题 | 实测结果 |
@@ -43,4 +58,6 @@ python3 analysis/subgroups.py
 uv run --no-project --with matplotlib python analysis/figures.py
 ```
 
-无草稿参考使用温度 0 和上游生成周期计时；协同实验使用验证温度 0.7 和请求计时。单客户端每 token 用时与双客户端整批吞吐的计算方式见方法页。早期 5090 Q6 工程保存在[历史快照](https://github.com/trizomx/specedge/tree/3b9eab8e2123e0b6e55e83518852a1c7f45b227d)。
+无草稿参考使用温度 0 和上游生成周期计时；协同实验使用验证温度 0.7 和请求计时。单客户端每 token 用时与双客户端整批吞吐的计算方式见方法页。
+
+早期 A100 BF16 温度 0 对照与 RTX 5090 Q6 实验另见[完整历史归档](https://github.com/trizomx/specedge/tree/legacy-q6/archive)。

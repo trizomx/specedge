@@ -4,6 +4,21 @@ This artifact examines how draft placement, tree depth and communication delay a
 
 [Chinese overview and experiment index](README.md) · [GPU setup](setup/README.md) · [Experimental methods (Chinese)](docs/methodology.md) · [Results and figures (Chinese)](docs/results.md)
 
+## System and implementation
+
+![Three deployments share an A100 verifier. The draft runs in the same process, in a separate process on that GPU, or on a remote RTX 5060.](docs/figures/deployment.svg)
+
+Both draft workers in experiment 07 share the RTX 5060. In experiment 08 both drafts share the A100 with the verifier. Each worker owns a separate request and exchanges candidates and verification replies along the indicated path.
+
+Candidate-tree construction, target verification and proactive drafting come from [upstream SpecEdge](https://github.com/kaist-ina/specedge/tree/1edcaf02ffc41a7b57726450c5357ed216a3b9bc). This study adds the following experimental infrastructure.
+
+| Implementation | Source | Evidence |
+|---|---|---|
+| Run matched prompts across three paths and time eligible output tokens | [Request timing and accounting](https://github.com/trizomx/specedge/blob/1be1e0da5dbf1dc2f139cbfc7fdc727e903b869e/experiments/01-inprocess-depth/a100_14b_bf16_single_gpu_inprocess_full_2_7_t07_v3.sh#L449-L456) | [In-process](experiments/01-inprocess-depth/summary.csv) · [loopback gRPC](experiments/02-grpc-depth/summary.csv) · [remote](experiments/04-wan-depth/summary.csv) |
+| Hold traffic in both directions and record the applied delay | [Bidirectional proxy](https://github.com/trizomx/specedge/blob/1be1e0da5dbf1dc2f139cbfc7fdc727e903b869e/experiments/05-rtt-sweep/a100_14b_bf16_grpc_delay_full_8_t07_v3.sh#L522-L553) | [Directional holds and verifier timing across eight RTT levels](experiments/05-rtt-sweep/summary.csv) |
+| Allocate requests by fixed ownership or transactional queue claims | [Queue and claim implementation](https://github.com/trizomx/specedge/blob/1be1e0da5dbf1dc2f139cbfc7fdc727e903b869e/experiments/08-colocated-dual-draft/a100_14b_bf16_dual_06b_task8.sh#L167-L193) | [Per-client finish times](docs/data/completion.csv). The colocated finish gap fell from **4.04 s** to **0.56 s** with little change in batch throughput. |
+| Validate request identities, timing and fixed-depth output digests across RTT levels | [Offline checks](https://github.com/trizomx/specedge/blob/1be1e0da5dbf1dc2f139cbfc7fdc727e903b869e/analysis/verify.py#L30-L73) | [Per-request depth-by-RTT measurements](experiments/06-depth-rtt/requests.csv) |
+
 ## Reading the results
 
 - With a 0.6B draft at depth four, in-process execution took 29.19 ms/token and loopback gRPC took 43.50 ms/token. The difference includes scheduling and execution costs across both paths.
@@ -24,3 +39,5 @@ uv run --no-project --with matplotlib python analysis/figures.py
 ```
 
 The first command verifies the published summaries against the request records. The second regenerates the category and client completion tables. The third renders the SVG figures. Each experiment directory provides per-request measurements and instructions for invoking its GPU launcher.
+
+The [historical archive](https://github.com/trizomx/specedge/tree/legacy-q6/archive) contains the earlier A100 greedy controls and RTX 5090 Q6 study.

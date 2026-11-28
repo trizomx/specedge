@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="850" height="294" viewBox="0 0 850 294" role="img" aria-labelledby="t desc"><title id="t">Three SpecEdge deployment paths</title><desc id="desc">The verifier runs on an A100 in all cases. The draft shares the process, uses loopback gRPC on the same card, or uses network gRPC from an RTX 5060.</desc><rect width="850" height="294" fill="#fff"/>
+<text x="12" y="54" fill="#213442" font-family="Arial, Helvetica, sans-serif" font-size="20" font-weight="600" text-anchor="start">In-process</text>
+<rect x="147" y="8" width="688" height="80" rx="6" fill="#f3f8fb" stroke="#a5bccb"/>
+<text x="160" y="29" fill="#213442" font-family="Arial, Helvetica, sans-serif" font-size="14" font-weight="600" text-anchor="start">A100 · one process</text>
+<rect x="160" y="41" width="197" height="34" rx="6" fill="#e4f2ef" stroke="#96bcb2"/>
+<rect x="543" y="41" width="272" height="34" rx="6" fill="#e2edf9" stroke="#9cb8d5"/>
+<text x="258" y="63" fill="#213442" font-family="Arial, Helvetica, sans-serif" font-size="15" font-weight="500" text-anchor="middle">Draft  ·  0.6B / 1.7B</text>
+<text x="679" y="63" fill="#213442" font-family="Arial, Helvetica, sans-serif" font-size="15" font-weight="500" text-anchor="middle">Verifier  ·  Qwen3-14B BF16</text>
+<path d="M364 63h170m-6 -4l6 4 -6 4m-158 -8l-6 4 6 4" stroke="#456277" fill="none" stroke-width="1.5"/>
+<text x="449" y="53" fill="#213442" font-family="Arial, Helvetica, sans-serif" font-size="13" font-weight="500" text-anchor="middle">local call</text>
+<text x="12" y="148" fill="#213442" font-family="Arial, Helvetica, sans-serif" font-size="20" font-weight="600" text-anchor="start">Loopback</text>
+<rect x="147" y="102" width="688" height="80" rx="6" fill="#f3f8fb" stroke="#a5bccb"/>
+<text x="160" y="123" fill="#213442" font-family="Arial, Helvetica, sans-serif" font-size="14" font-weight="600" text-anchor="start">A100 · separate processes</text>
+<rect x="160" y="135" width="197" height="34" rx="6" fill="#e4f2ef" stroke="#96bcb2"/>
+<rect x="543" y="135" width="272" height="34" rx="6" fill="#e2edf9" stroke="#9cb8d5"/>
+<text x="258" y="157" fill="#213442" font-family="Arial, Helvetica, sans-serif" font-size="15" font-weight="500" text-anchor="middle">Draft  ·  0.6B / 1.7B</text>
+<text x="679" y="157" fill="#213442" font-family="Arial, Helvetica, sans-serif" font-size="15" font-weight="500" text-anchor="middle">Verifier  ·  Qwen3-14B BF16</text>
+<path d="M364 157h170m-6 -4l6 4 -6 4m-158 -8l-6 4 6 4" stroke="#456277" fill="none" stroke-width="1.5"/>
+<text x="449" y="147" fill="#213442" font-family="Arial, Helvetica, sans-serif" font-size="13" font-weight="500" text-anchor="middle">loopback gRPC</text>
+<text x="12" y="242" fill="#213442" font-family="Arial, Helvetica, sans-serif" font-size="20" font-weight="600" text-anchor="start">Remote</text>
+<rect x="147" y="196" width="224" height="80" rx="6" fill="#f3f8fb" stroke="#a5bccb"/>
+<rect x="525" y="196" width="310" height="80" rx="6" fill="#f3f8fb" stroke="#a5bccb"/>
+<text x="160" y="217" fill="#213442" font-family="Arial, Helvetica, sans-serif" font-size="14" font-weight="600" text-anchor="start">RTX 5060 · WSL</text>
+<text x="541" y="217" fill="#213442" font-family="Arial, Helvetica, sans-serif" font-size="14" font-weight="600" text-anchor="start">A100 · verifier host</text>
+<rect x="160" y="229" width="197" height="34" rx="6" fill="#e4f2ef" stroke="#96bcb2"/>
+<rect x="543" y="229" width="272" height="34" rx="6" fill="#e2edf9" stroke="#9cb8d5"/>
+<text x="258" y="251" fill="#213442" font-family="Arial, Helvetica, sans-serif" font-size="15" font-weight="500" text-anchor="middle">Draft  ·  0.6B / 1.7B</text>
+<text x="679" y="251" fill="#213442" font-family="Arial, Helvetica, sans-serif" font-size="15" font-weight="500" text-anchor="middle">Verifier  ·  Qwen3-14B BF16</text>
+<path d="M364 251h170m-6 -4l6 4 -6 4m-158 -8l-6 4 6 4" stroke="#456277" fill="none" stroke-width="1.5"/>
+<text x="449" y="241" fill="#213442" font-family="Arial, Helvetica, sans-serif" font-size="13" font-weight="500" text-anchor="middle">network gRPC</text>
+</svg>
